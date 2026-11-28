@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dobot CR5 Control Console</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <style>
+        :root {
+            --bg-main: #0f172a;
+            --bg-card: #1e293b;
+            --border: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-blue: #38bdf8;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; }
+        body { background: var(--bg-main); color: var(--text-main); padding: 20px; }
+
+        .container { max-width: 1400px; margin: 0 auto; display: grid; grid-template-columns: 340px 1fr 340px; gap: 20px; }
+        @media (max-width: 1100px) { .container { grid-template-columns: 1fr; } }
+
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-bottom: 20px; }
+        .card h2 { font-size: 1rem; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+
+        .status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.88rem; }
+        .badge { padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 0.75rem; }
+        .badge.connected { background: rgba(34,197,94,0.2); color: var(--accent-green); }
+        .badge.disconnected { background: rgba(239,68,68,0.2); color: var(--accent-red); }
+        .badge.mode-idle { background: rgba(56,189,248,0.2); color: var(--accent-blue); }
+        .badge.mode-running { background: rgba(245,158,11,0.2); color: var(--accent-amber); }
+        .badge.mode-error { background: rgba(239,68,68,0.2); color: var(--accent-red); }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+        label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
+        input[type="text"], input[type="number"] { width: 100%; background: #0f172a; border: 1px solid var(--border); border-radius: 4px; color: var(--text-main); padding: 8px; font-size: 0.85rem; }
+        input[type="range"] { width: 100%; accent-color: var(--accent-blue); }
+
+        button { background: #334155; color: white; border: none; border-radius: 4px; padding: 10px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+        button:hover { background: #475569; }
+        button.btn-primary { background: #0284c7; }
+        button.btn-primary:hover { background: #0369a1; }
+        button.btn-danger { background: var(--accent-red); font-size: 1rem; padding: 14px; text-transform: uppercase; }
+        button.btn-danger:hover { background: #dc2626; }
+        button.btn-success { background: #16a34a; }
+        button.btn-success:hover { background: #15803d; }
+
+        .telemetry-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        .telemetry-table th { text-align: left; color: var(--text-muted); padding: 6px; border-bottom: 1px solid var(--border); }
+        .telemetry-table td { padding: 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+        #log-window { background: #0b1120; border: 1px solid var(--border); border-radius: 4px; height: 350px; overflow-y: auto; padding: 10px; font-size: 0.78rem; font-family: monospace; }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.03); padding-bottom: 2px; }
+        .log-time { color: var(--text-muted); }
+        .log-event { color: var(--accent-blue); }
+        .log-err { color: var(--accent-red); }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- COLUMN 1: Connection & Live Telemetry -->
+        <div>
+            <div class="card">
+                <h2>Broker Connection</h2>
+                <div class="status-row">
+                    <span>Host / Port:</span>
+                    <span style="color: var(--text-muted);">localhost:9001 (WS)</span>
+                </div>
+                <div class="status-row">
+                    <span>MQTT Status:</span>
+                    <span id="conn-badge" class="badge disconnected">DISCONNECTED</span>
+                </div>
+                <div style="margin-top: 10px;" class="grid-2">
+                    <button class="btn-success" onclick="connectMQTT()">Connect</button>
+                    <button onclick="disconnectMQTT()">Disconnect</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Robot State</h2>
+                <div class="status-row">
+                    <span>Robot Mode:</span>
+                    <span id="mode-badge" class="badge mode-idle">IDLE (5)</span>
+                </div>
+                <div class="status-row">
+                    <span>Motion Active:</span>
+                    <span id="moving-badge" class="badge disconnected">NO</span>
+                </div>
+                <div class="status-row">
+                    <span>MoveIt Goal:</span>
+                    <span id="goal-badge" class="badge disconnected">NONE</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Joint Telemetry</h2>
+                <table class="telemetry-table">
+                    <thead>
+                        <tr><th>Joint</th><th>Deg (°)</th><th>Rad</th><th>Vel</th></tr>
+                    </thead>
+                    <tbody id="joint-telemetry-body">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Cartesian Pose (mm / °)</h2>
+                <div class="grid-3">
+                    <div><label>X</label><input type="text" id="tel-x" readonly value="0.0"></div>
+                    <div><label>Y</label><input type="text" id="tel-y" readonly value="0.0"></div>
+                    <div><label>Z</label><input type="text" id="tel-z" readonly value="0.0"></div>
+                    <div><label>Rx</label><input type="text" id="tel-rx" readonly value="0.0"></div>
+                    <div><label>Ry</label><input type="text" id="tel-ry" readonly value="0.0"></div>
+                    <div><label>Rz</label><input type="text" id="tel-rz" readonly value="0.0"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- COLUMN 2: Motion Controls -->
+        <div>
+            <div class="card" style="border: 2px solid var(--accent-red);">
+                <button class="btn-danger" style="width: 100%; margin-bottom: 10px;" onclick="sendStop()">EMERGENCY STOP (/cmd_stop)</button>
+                <button class="btn-primary" style="width: 100%;" onclick="sendHome()">Home Robot [0, 0, 0, 0, 0, 0]</button>
+            </div>
+
+            <div class="card">
+                <h2>Speed Scaling</h2>
+                <div class="status-row">
+                    <span>Speed: <strong id="speed-label">50%</strong></span>
+                </div>
+                <input type="range" id="speed-slider" min="1" max="100" value="50" oninput="updateSpeedLabel(this.value)" onchange="sendSpeed(this.value)">
+            </div>
+
+            <div class="card">
+                <h2>Joint Target Control</h2>
+                <div class="grid-2">
+                    <div>
+                        <label>J1 (-170° to 170°)</label>
+                        <input type="number" id="cmd-j1" value="0.0" step="1">
+                    </div>
+                    <div>
+                        <label>J2 (-60° to 60°)</label>
+                        <input type="number" id="cmd-j2" value="-30.0" step="1">
+                    </div>
+                    <div>
+                        <label>J3 (-130° to 130°)</label>
+                        <input type="number" id="cmd-j3" value="80.0" step="1">
+                    </div>
+                    <div>
+                        <label>J4 (-170° to 170°)</label>
+                        <input type="number" id="cmd-j4" value="0.0" step="1">
+                    </div>
+                    <div>
+                        <label>J5 (-110° to 110°)</label>
+                        <input type="number" id="cmd-j5" value="45.0" step="1">
+                    </div>
+                    <div>
+                        <label>J6 (-170° to 170°)</label>
+                        <input type="number" id="cmd-j6" value="0.0" step="1">
+                    </div>
+                </div>
+                <div style="margin-top: 14px;" class="grid-2">
+                    <button class="btn-primary" onclick="sendJointGoal()">Send Joint Goal</button>
+                    <button onclick="setPoseReady()">Load Greeting Pose</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Cartesian Control</h2>
+                <div class="grid-3">
+                    <div><label>Target X (mm)</label><input type="number" id="cmd-x" value="250"></div>
+                    <div><label>Target Y (mm)</label><input type="number" id="cmd-y" value="0"></div>
+                    <div><label>Target Z (mm)</label><input type="number" id="cmd-z" value="300"></div>
+                </div>
+                <div style="margin: 12px 0;" class="grid-2">
+                    <label><input type="checkbox" id="chk-linear"> Linear Straight-Line</label>
+                    <label><input type="checkbox" id="chk-moveby"> Move Relative (Delta)</label>
+                </div>
+                <button class="btn-primary" style="width: 100%;" onclick="sendCartesianTarget()">Dispatch Cartesian Target</button>
+            </div>
+        </div>
+
+        <!-- COLUMN 3: MQTT Event Log -->
+        <div>
+            <div class="card">
+                <h2>System Event Log</h2>
+                <div id="log-window"></div>
+                <button style="width: 100%; margin-top: 10px;" onclick="clearLogs()">Clear Console</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let client = null;
+        const brokerHost = window.location.hostname || "localhost";
+        const brokerPort = 9001;
+
+        function appendLog(msg, isError = false) {
+            const win = document.getElementById("log-window");
+            const time = new Date().toLocaleTimeString();
+            const div = document.createElement("div");
+            div.className = "log-entry";
+            div.innerHTML = `<span class="log-time">[${time}]</span> <span class="${isError ? 'log-err' : 'log-event'}">${msg}</span>`;
+            win.appendChild(div);
+            win.scrollTop = win.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById("log-window").innerHTML = "";
+        }
+
+        function connectMQTT() {
+            const clientId = "cr5_web_client_" + Math.random().toString(16).substr(2, 8);
+            appendLog(`Connecting to ws://${brokerHost}:${brokerPort}...`);
+
+            client = new Paho.MQTT.Client(brokerHost, brokerPort, clientId);
+
+            client.onConnectionLost = (responseObject) => {
+                document.getElementById("conn-badge").className = "badge disconnected";
+                document.getElementById("conn-badge").innerText = "DISCONNECTED";
+                appendLog(`Connection lost: ${responseObject.errorMessage}`, true);
+            };
+
+            client.onMessageArrived = (message) => {
+                const topic = message.destinationName;
+                const payloadStr = message.payloadString;
+
+                if (topic === "cr5/telemetry/status") {
+                    try {
+                        const data = JSON.parse(payloadStr);
+                        appendLog(`[STATUS] ${data.message}`);
+                    } catch(e) {
+                        appendLog(`[STATUS] ${payloadStr}`);
+                    }
+                } else if (topic === "cr5/telemetry/state") {
+                    try {
+                        const state = JSON.parse(payloadStr);
+                        updateUIState(state);
+                    } catch(e) {}
+                }
+            };
+
+            client.connect({
+                onSuccess: () => {
+                    document.getElementById("conn-badge").className = "badge connected";
+                    document.getElementById("conn-badge").innerText = "CONNECTED";
+                    appendLog("Connected to Mosquitto. Subscribing to cr5/telemetry/#...");
+                    client.subscribe("cr5/telemetry/#");
+                },
+                onFailure: (err) => {
+                    document.getElementById("conn-badge").className = "badge disconnected";
+                    document.getElementById("conn-badge").innerText = "FAILED";
+                    appendLog(`Connection failed: ${err.errorMessage}`, true);
+                }
+            });
+        }
+
+        function disconnectMQTT() {
+            if (client && client.isConnected()) {
+                client.disconnect();
+                appendLog("Disconnected by user.");
+            }
+        }
+
+        function publishMQTT(topic, payloadObj) {
+            if (!client || !client.isConnected()) {
+                appendLog("Cannot send: MQTT not connected.", true);
+                return;
+            }
+            const payloadStr = JSON.stringify(payloadObj);
+            const msg = new Paho.MQTT.Message(payloadStr);
+            msg.destinationName = topic;
+            client.send(msg);
+            appendLog(`[TX -> ${topic}]: ${payloadStr}`);
+        }
+
+        function updateUIState(state) {
+            // Update Mode
+            const modeBadge = document.getElementById("mode-badge");
+            if (state.robot_mode === 7) {
+                modeBadge.className = "badge mode-running";
+                modeBadge.innerText = "RUNNING (7)";
+            } else if (state.robot_mode === 9) {
+                modeBadge.className = "badge mode-error";
+                modeBadge.innerText = "ERROR (9)";
+            } else {
+                modeBadge.className = "badge mode-idle";
+                modeBadge.innerText = "IDLE (5)";
+            }
+
+            // Motion Active
+            const movingBadge = document.getElementById("moving-badge");
+            movingBadge.className = state.is_moving ? "badge mode-running" : "badge connected";
+            movingBadge.innerText = state.is_moving ? "YES" : "NO";
+
+            // Goal
+            const goalBadge = document.getElementById("goal-badge");
+            goalBadge.className = state.has_active_goal ? "badge mode-running" : "badge disconnected";
+            goalBadge.innerText = state.has_active_goal ? "ACTIVE" : "NONE";
+
+            // Joint Telemetry Table
+            const tbody = document.getElementById("joint-telemetry-body");
+            tbody.innerHTML = "";
+            for (let i = 0; i < 6; i++) {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><strong>J${i+1}</strong></td>
+                    <td>${state.joints_deg[i] !== undefined ? state.joints_deg[i] : 0.0}°</td>
+                    <td>${state.joints_rad[i] !== undefined ? state.joints_rad[i] : 0.0}</td>
+                    <td>${state.velocities[i] !== undefined ? state.velocities[i] : 0.0}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+
+            // Cartesian Pose
+            if (state.pose_mm_deg && state.pose_mm_deg.length >= 6) {
+                document.getElementById("tel-x").value = state.pose_mm_deg[0];
+                document.getElementById("tel-y").value = state.pose_mm_deg[1];
+                document.getElementById("tel-z").value = state.pose_mm_deg[2];
+                document.getElementById("tel-rx").value = state.pose_mm_deg[3];
+                document.getElementById("tel-ry").value = state.pose_mm_deg[4];
+                document.getElementById("tel-rz").value = state.pose_mm_deg[5];
+            }
+        }
+
+        // Commands
+        function sendStop() { publishMQTT("cr5/cmd/stop", {}); }
+        function sendHome() { publishMQTT("cr5/cmd/home", {}); }
+
+        function updateSpeedLabel(val) { document.getElementById("speed-label").innerText = val + "%"; }
+        function sendSpeed(val) { publishMQTT("cr5/cmd/speed", { speed: parseFloat(val) }); }
+
+        function sendJointGoal() {
+            const j1 = parseFloat(document.getElementById("cmd-j1").value);
+            const j2 = parseFloat(document.getElementById("cmd-j2").value);
+            const j3 = parseFloat(document.getElementById("cmd-j3").value);
+            const j4 = parseFloat(document.getElementById("cmd-j4").value);
+            const j5 = parseFloat(document.getElementById("cmd-j5").value);
+            const j6 = parseFloat(document.getElementById("cmd-j6").value);
+            publishMQTT("cr5/cmd/joint_goal", { joints: [j1, j2, j3, j4, j5, j6] });
+        }
+
+        function setPoseReady() {
+            document.getElementById("cmd-j1").value = 0.0;
+            document.getElementById("cmd-j2").value = -30.0;
+            document.getElementById("cmd-j3").value = 80.0;
+            document.getElementById("cmd-j4").value = 0.0;
+            document.getElementById("cmd-j5").value = 45.0;
+            document.getElementById("cmd-j6").value = 0.0;
+        }
+
+        function sendCartesianTarget() {
+            const x = parseFloat(document.getElementById("cmd-x").value);
+            const y = parseFloat(document.getElementById("cmd-y").value);
+            const z = parseFloat(document.getElementById("cmd-z").value);
+            const linear = document.getElementById("chk-linear").checked;
+            const moveBy = document.getElementById("chk-moveby").checked;
+            publishMQTT("cr5/cmd/cartesian", { x, y, z, linear, move_by: moveBy });
+        }
+
+        // Auto-connect on page load
+        window.onload = connectMQTT;
+    </script>
+</body>
+</html>

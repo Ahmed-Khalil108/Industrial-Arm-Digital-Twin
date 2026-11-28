@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="cr5_dual_system">
+    <xacro:arg name="initial_positions_file" default="$(find moveit_pkg)/config/initial_positions.yaml" />
+
+    <!-- Import dual arm and dual table assembly from dobot_urdf -->
+    <xacro:include filename="$(find dobot_urdf)/urdf/cr5_dual.urdf.xacro" />
+
+    <!-- Import mock ros2_control macro for MoveIt demo mode -->
+    <xacro:include filename="$(find moveit_pkg)/config/cr5_dual_system.ros2_control.xacro" />
+
+    <xacro:cr5_dual_system_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)" />
+</robot>

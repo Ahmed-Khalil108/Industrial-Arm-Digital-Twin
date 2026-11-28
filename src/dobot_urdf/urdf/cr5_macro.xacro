@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot xmlns:xacro="http://wiki.ros.org/xacro">
+
+  <xacro:macro name="cr5_arm" params="prefix parent *origin">
+
+    <joint name="${prefix}base_joint" type="fixed">
+      <xacro:insert_block name="origin" />
+      <parent link="${parent}" />
+      <child link="${prefix}base_link" />
+    </joint>
+
+    <link name="${prefix}base_link">
+      <inertial>
+        <origin xyz="-7.9448E-06 0.0031298 0.028931" rpy="0 0 0" />
+        <mass value="0.9218" />
+        <inertia ixx="0.001552" ixy="4.58E-08" ixz="-1.89E-07" iyy="0.001347" iyz="-1.49E-06" izz="0.002253" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/base_link.STL" />
+        </geometry>
+        <material name="${prefix}arm_color">
+          <color rgba="0.792 0.820 0.933 1.0" />
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/base_link.STL" />
+        </geometry>
+      </collision>
+    </link>
+
+    <link name="${prefix}Link1">
+      <inertial>
+        <origin xyz="1.73E-07 -0.003255 -0.007633" rpy="0 0 0" />
+        <mass value="1.613" />
+        <inertia ixx="0.005468" ixy="1.55E-09" ixz="-7.42E-08" iyy="0.005250" iyz="-9.79E-05" izz="0.003410" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J1.STL" />
+        </geometry>
+        <material name="${prefix}arm_color" />
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J1.STL" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}joint1" type="revolute">
+      <origin xyz="0 0 0.147" rpy="0 0 0" />
+      <parent link="${prefix}base_link" />
+      <child link="${prefix}Link1" />
+      <axis xyz="0 0 1" />
+      <limit lower="-6.24" upper="6.24" effort="100.0" velocity="3.14" />
+    </joint>
+
+    <link name="${prefix}Link2">
+      <inertial>
+        <origin xyz="-0.2135 -0.000174 0.1425" rpy="0 0 0" />
+        <mass value="5.525" />
+        <inertia ixx="0.01354" ixy="-0.000133" ixz="1.09E-06" iyy="0.17535" iyz="-1.56E-07" izz="0.17116" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J2.STL" />
+        </geometry>
+        <material name="${prefix}arm_color" />
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J2.STL" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}joint2" type="revolute">
+      <origin xyz="0 0 0" rpy="1.5708 1.5708 0" />
+      <parent link="${prefix}Link1" />
+      <child link="${prefix}Link2" />
+      <axis xyz="0 0 1" />
+      <limit lower="-1.745" upper="1.745" effort="100.0" velocity="3.14" />
+    </joint>
+
+    <link name="${prefix}Link3">
+      <inertial>
+        <origin xyz="-0.1523 0.000149 0.02268" rpy="0 0 0" />
+        <mass value="2.854" />
+        <inertia ixx="0.004262" ixy="5.98E-05" ixz="0.001454" iyy="0.06513" iyz="-1.40E-06" izz="0.06439" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J3.STL" />
+        </geometry>
+        <material name="${prefix}arm_color" />
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J3.STL" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}joint3" type="revolute">
+      <origin xyz="-0.427 -0.00034866 0" rpy="0 0 0" />
+      <parent link="${prefix}Link2" />
+      <child link="${prefix}Link3" />
+      <axis xyz="0 0 1" />
+      <limit lower="-2.792" upper="2.792" effort="100.0" velocity="3.89" />
+    </joint>
+
+    <link name="${prefix}Link4">
+      <inertial>
+        <origin xyz="5.59E-08 -0.002034 -0.001553" rpy="0 0 0" />
+        <mass value="0.671" />
+        <inertia ixx="0.001652" ixy="7.00E-10" ixz="-2.83E-09" iyy="0.000679" iyz="-3.93E-05" izz="0.001612" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J4.STL" />
+        </geometry>
+        <material name="${prefix}arm_color" />
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J4.STL" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}joint4" type="revolute">
+      <origin xyz="-0.357 0.00034866 0.141" rpy="0 0 -1.5708" />
+      <parent link="${prefix}Link3" />
+      <child link="${prefix}Link4" />
+      <axis xyz="0 0 1" />
+      <limit lower="-2.443" upper="2.443" effort="100.0" velocity="3.89" />
+    </joint>
+
+    <link name="${prefix}Link5">
+      <inertial>
+        <origin xyz="1.67E-08 -0.006125 -0.001272" rpy="0 0 0" />
+        <mass value="0.741" />
+        <inertia ixx="0.002129" ixy="-3.05E-08" ixz="1.85E-08" iyy="0.000740" iyz="5.38E-05" izz="0.002088" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J5.STL" />
+        </geometry>
+        <material name="${prefix}arm_color" />
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J5.STL" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}joint5" type="revolute">
+      <origin xyz="0 -0.116 0" rpy="1.5708 0 0" />
+      <parent link="${prefix}Link4" />
+      <child link="${prefix}Link5" />
+      <axis xyz="0 0 1" />
+      <limit lower="-3.115" upper="3.115" effort="100.0" velocity="3.89" />
+    </joint>
+
+    <link name="${prefix}Link6">
+      <inertial>
+        <origin xyz="4.94E-11 9.38E-05 -0.01929" rpy="0 0 0" />
+        <mass value="0.158" />
+        <inertia ixx="7.94E-05" ixy="4.66E-15" ixz="2.94E-14" iyy="7.92E-05" iyz="-9.61E-08" izz="0.000131" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J6.STL" />
+        </geometry>
+        <material name="${prefix}arm_color" />
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://dobot_urdf/meshes/cr5/J6.STL" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}joint6" type="revolute">
+      <origin xyz="0 0.105 0" rpy="-1.5708 0 0" />
+      <parent link="${prefix}Link5" />
+      <child link="${prefix}Link6" />
+      <axis xyz="0 0 1" />
+      <limit lower="-6.24" upper="6.24" effort="100.0" velocity="3.89" />
+    </joint>
+
+    <link name="${prefix}tcp" />
+    <joint name="${prefix}tcp_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <parent link="${prefix}Link6" />
+      <child link="${prefix}tcp" />
+    </joint>
+
+  </xacro:macro>
+</robot>

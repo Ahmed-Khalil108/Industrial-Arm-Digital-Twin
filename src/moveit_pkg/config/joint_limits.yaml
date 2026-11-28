@@ -1,0 +1,67 @@
+default_velocity_scaling_factor: 0.1
+default_acceleration_scaling_factor: 0.1
+
+joint_limits:
+  # ==================== ARM 1 LIMITS ====================
+  arm1_joint1:
+    has_velocity_limits: true
+    max_velocity: 3.14
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm1_joint2:
+    has_velocity_limits: true
+    max_velocity: 3.14
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm1_joint3:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm1_joint4:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm1_joint5:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm1_joint6:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+
+  # ==================== ARM 2 LIMITS ====================
+  arm2_joint1:
+    has_velocity_limits: true
+    max_velocity: 3.14
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm2_joint2:
+    has_velocity_limits: true
+    max_velocity: 3.14
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm2_joint3:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm2_joint4:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm2_joint5:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5
+  arm2_joint6:
+    has_velocity_limits: true
+    max_velocity: 3.89
+    has_acceleration_limits: true
+    max_acceleration: 1.5

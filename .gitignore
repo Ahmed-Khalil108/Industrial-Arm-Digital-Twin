@@ -1,0 +1,35 @@
+# ROS 2 colcon workspace artifacts
+build/
+install/
+log/
+
+# CMake / C++ build artifacts
+CMakeFiles/
+CMakeCache.txt
+Makefile
+cmake_install.cmake
+*.o
+*.so
+*.a
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# MoveIt / ROS runtime artifacts
+*.ikcache
+*.gv
+*.pdf
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

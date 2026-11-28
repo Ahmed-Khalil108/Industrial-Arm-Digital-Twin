@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="cr5_dual_system">
+
+  <!-- Arguments -->
+  <xacro:arg name="sim_gazebo" default="false" />
+  <xacro:arg name="dual_arm" default="true" />
+
+  <xacro:include filename="$(find dobot_urdf)/urdf/cr5_macro.xacro" />
+
+  <!-- World Coordinate Origin (Floor plane at Z = 0) -->
+  <link name="world" />
+
+  <!-- ==================== TABLE 1 (ARM 1 WORKSTATION) ==================== -->
+  <link name="table">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="50.0" />
+      <inertia ixx="9.5" ixy="0" ixz="0" iyy="1.8" iyz="0" izz="10.8" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.60 1.50 0.60" />
+      </geometry>
+      <material name="table_wood_1">
+        <color rgba="0.6 0.4 0.2 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.60 1.50 0.60" />
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Table 1 elevated to Z = +0.30 m so tabletop surface rests at Z = +0.60 m -->
+  <joint name="world_to_table" type="fixed">
+    <parent link="world" />
+    <child link="table" />
+    <origin xyz="0.0 0.0 0.30" rpy="0 0 0" />
+  </joint>
+
+  <!-- Arm 1 mounted on Table 1 -->
+  <xacro:cr5_arm prefix="arm1_" parent="table">
+    <origin xyz="0.0 0.55 0.30" rpy="0 0 0" />
+  </xacro:cr5_arm>
+
+  <!-- ==================== TABLE 2 (ARM 2 WORKSTATION) ==================== -->
+  <xacro:if value="$(arg dual_arm)">
+    <link name="arm2_table">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <mass value="50.0" />
+        <inertia ixx="9.5" ixy="0" ixz="0" iyy="1.8" iyz="0" izz="10.8" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <box size="0.60 1.50 0.60" />
+        </geometry>
+        <material name="table_wood_2">
+          <color rgba="0.5 0.35 0.15 1.0" />
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <box size="0.60 1.50 0.60" />
+        </geometry>
+      </collision>
+    </link>
+
+    <!-- Table 2 parallel offset at X = +1.20 m with tabletop at Z = +0.60 m -->
+    <joint name="world_to_arm2_table" type="fixed">
+      <parent link="world" />
+      <child link="arm2_table" />
+      <origin xyz="1.20 0.0 0.30" rpy="0 0 0" />
+    </joint>
+
+    <!-- Arm 2 mounted on Table 2 -->
+    <xacro:cr5_arm prefix="arm2_" parent="arm2_table">
+      <origin xyz="0.0 0.55 0.30" rpy="0 0 0" />
+    </xacro:cr5_arm>
+  </xacro:if>
+
+  <!-- ==================== GAZEBO ROS2_CONTROL SYSTEM ==================== -->
+  <xacro:if value="$(arg sim_gazebo)">
+    <ros2_control name="GazeboSimSystem" type="system">
+      <hardware>
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </hardware>
+
+      <joint name="arm1_joint1"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm1_joint2"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm1_joint3"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm1_joint4"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm1_joint5"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm1_joint6"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+
+      <joint name="arm2_joint1"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm2_joint2"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm2_joint3"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm2_joint4"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm2_joint5"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+      <joint name="arm2_joint6"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface><state_interface name="velocity"/></joint>
+    </ros2_control>
+
+    <gazebo>
+      <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(find dobot_urdf)/config/ros2_controllers.yaml</parameters>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+
+</robot>

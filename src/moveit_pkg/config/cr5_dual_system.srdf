@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<robot name="cr5_dual_system">
+
+    <!-- ==================== PLANNING GROUPS ==================== -->
+    <group name="cr5_arm">
+        <chain base_link="arm1_base_link" tip_link="arm1_tcp" />
+    </group>
+
+    <group name="arm2">
+        <chain base_link="arm2_base_link" tip_link="arm2_tcp" />
+    </group>
+
+    <group name="both_arms">
+        <group name="cr5_arm" />
+        <group name="arm2" />
+    </group>
+
+    <!-- ==================== GROUP STATES ==================== -->
+    <group_state name="home" group="cr5_arm">
+        <joint name="arm1_joint1" value="0" />
+        <joint name="arm1_joint2" value="0" />
+        <joint name="arm1_joint3" value="0" />
+        <joint name="arm1_joint4" value="0" />
+        <joint name="arm1_joint5" value="0" />
+        <joint name="arm1_joint6" value="0" />
+    </group_state>
+
+    <group_state name="home" group="arm2">
+        <joint name="arm2_joint1" value="0" />
+        <joint name="arm2_joint2" value="0" />
+        <joint name="arm2_joint3" value="0" />
+        <joint name="arm2_joint4" value="0" />
+        <joint name="arm2_joint5" value="0" />
+        <joint name="arm2_joint6" value="0" />
+    </group_state>
+
+    <!-- ==================== ARM 1 & TABLE 1 COLLISIONS ==================== -->
+    <disable_collisions link1="arm1_base_link" link2="table" reason="Adjacent" />
+    <disable_collisions link1="arm1_base_link" link2="arm1_Link1" reason="Adjacent" />
+    <disable_collisions link1="arm1_Link1" link2="table" reason="Never" />
+    <disable_collisions link1="arm1_Link1" link2="arm1_Link2" reason="Adjacent" />
+    <disable_collisions link1="arm1_Link1" link2="arm1_Link3" reason="Never" />
+    <disable_collisions link1="arm1_Link2" link2="arm1_Link3" reason="Adjacent" />
+    <disable_collisions link1="arm1_Link3" link2="arm1_Link4" reason="Adjacent" />
+    <disable_collisions link1="arm1_Link4" link2="arm1_Link5" reason="Adjacent" />
+    <disable_collisions link1="arm1_Link5" link2="arm1_Link6" reason="Adjacent" />
+
+    <!-- ==================== ARM 2 & TABLE 2 COLLISIONS ==================== -->
+    <disable_collisions link1="arm2_base_link" link2="arm2_table" reason="Adjacent" />
+    <disable_collisions link1="arm2_base_link" link2="arm2_Link1" reason="Adjacent" />
+    <disable_collisions link1="arm2_Link1" link2="arm2_table" reason="Never" />
+    <disable_collisions link1="arm2_Link1" link2="arm2_Link2" reason="Adjacent" />
+    <disable_collisions link1="arm2_Link1" link2="arm2_Link3" reason="Never" />
+    <disable_collisions link1="arm2_Link2" link2="arm2_Link3" reason="Adjacent" />
+    <disable_collisions link1="arm2_Link3" link2="arm2_Link4" reason="Adjacent" />
+    <disable_collisions link1="arm2_Link4" link2="arm2_Link5" reason="Adjacent" />
+    <disable_collisions link1="arm2_Link5" link2="arm2_Link6" reason="Adjacent" />
+
+    <!-- ==================== INTER-WORKSTATION CLEARANCES ==================== -->
+    <disable_collisions link1="table" link2="arm2_table" reason="Never" />
+    <disable_collisions link1="arm1_base_link" link2="arm2_table" reason="Never" />
+    <disable_collisions link1="arm2_base_link" link2="table" reason="Never" />
+    <disable_collisions link1="arm1_base_link" link2="arm2_base_link" reason="Never" />
+
+</robot>
