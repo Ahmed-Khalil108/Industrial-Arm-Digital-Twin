@@ -1,43 +1,28 @@
-# Dobot CR5 Dual-Arm Digital Twin & MQTT Remote Control Pipeline
+# Industrial Arm Digital Twin
 
-An end-to-end ROS 2 Jazzy robotics stack for the **Dobot CR5** 6-DOF industrial manipulator, spanning URDF/Xacro modeling (`dobot_urdf`), MoveIt 2 motion planning (`moveit_pkg`), a hardware abstraction layer and Hybrid Digital Twin trajectory server (`cr5_pkg`), a Mosquitto MQTT bridge, and a browser-based remote control dashboard (`cr5_dashboard`).
-
----
-
-## Project Overview & Objectives
-
-This workspace implements a full remote-control and digital-twin pipeline for a Dobot CR5 robotic arm:
-
-1. **Robot Description & Simulation (`dobot_urdf`)**: Dual-workstation Xacro assembly (`cr5_dual_system` with `arm1_` on `table` and `arm2_` on `arm2_table` offset at `x = +1.20 m`), STL meshes, `ros2_control` Gazebo Sim integration, and launch files.
-2. **Motion Planning (`moveit_pkg`)**: MoveIt 2 configuration (`cr5_arm`, `arm2`, and `both_arms` planning groups, Cached KDL IK, OMPL/Pilz limits, SRDF self/table collision exclusions, and RViz visualization).
-3. **Control, Hardware & Digital Twin Stack (`cr5_pkg`)**:
-   - `cr5_api.py`: Python TCP/IP API (Dashboard port `29999`, Motion port `30003`, supports Dobot V3/V4 firmware protocols and a built-in `_SimBackend`).
-   - `cr5_hardware_node`: Wraps `CR5`, enforces joint envelope safety boundaries with 1.0° hysteresis at 20 Hz, and exposes ROS 2 telemetry and command topics.
-   - `cr5_trajectory_server`: `FollowJointTrajectory` action server implementing a **Hybrid Digital Twin** — driving Gazebo `arm2` open-loop with ideal MoveIt trajectories, streaming paced degree setpoints to physical hardware, and slaving Gazebo `arm1` closed-loop to live `/joint_states` feedback.
-   - `cr5_interface_node`: Multi-threaded ROS 2 ↔ Mosquitto MQTT bridge connecting web/external MQTT clients to MoveIt 2 (`move_action`, `execute_trajectory`, `compute_cartesian_path`) and hardware safety/speed topics.
-4. **Web Control Console (`cr5_dashboard`)**: Dark-themed browser UI communicating over MQTT WebSockets (`ws://localhost:9001`) for live 6-DOF joint/Cartesian telemetry, emergency stop, homing, speed scaling, joint targets, and Cartesian linear/relative moves.
+A ROS 2 Jazzy workspace for the **Dobot CR5** 6-DOF manipulator comprising URDF/Xacro robot descriptions and Gazebo Sim integration (`dobot_urdf`), MoveIt 2 motion planning (`moveit_pkg`), a TCP/simulation hardware abstraction layer, Hybrid Digital Twin trajectory server, and ROS 2–MQTT bridge (`cr5_pkg`), plus a browser control console (`cr5_dashboard`).
 
 ---
 
-## System Architecture & Directory Structure
+## System Architecture
 
 ### End-to-End Pipeline
 
 ```text
-[cr5_dashboard/index.html]  (Browser UI, Paho MQTT over WS :9001)
+[cr5_dashboard/index.html]  (Paho MQTT over WebSockets :9001)
          │  cr5/cmd/{joint_goal,cartesian,home,stop,speed}
          ▼  cr5/telemetry/{state,status}
 [Mosquitto Broker (:1883 TCP / :9001 WS)]
          │
          ▼
-[cr5_interface_node] ── /cmd_speed, /cmd_stop ───────────────────────┐
-         │                                                           │
-         │ MoveGroup (/move_action), GetCartesianPath,               │
-         │ ExecuteTrajectory                                         │
-         ▼                                                           │
-[MoveIt 2 (move_group)]                                              │
-         │  FollowJointTrajectory (/cr5_arm_controller/...)          │
-         ▼                                                           ▼
+[cr5_interface_node] ── /cmd_speed, /cmd_stop ─────────────────────────┐
+         │                                                             │
+         │ MoveGroup (/move_action), GetCartesianPath,                 │
+         │ ExecuteTrajectory (group: cr5_arm, tip: arm1_tcp)           │
+         ▼                                                             │
+[MoveIt 2 (move_group)]                                                │
+         │  FollowJointTrajectory (/cr5_arm_controller/...)            │
+         ▼                                                             ▼
 [cr5_trajectory_server (Hybrid Digital Twin)]                [cr5_hardware_node]
    ├──► /arm2_controller/joint_trajectory (Gazebo Open-Loop)     │  TCP :29999/:30003
    ├──► /cmd_move_joints (Deg) ──────────────────────────────────┼─► Dobot CR5 / _SimBackend
@@ -45,17 +30,86 @@ This workspace implements a full remote-control and digital-twin pipeline for a 
                                 (Gazebo Closed-Loop Shadow)
 ```
 
-### Directory Structure
+---
+
+## Live Demos & Hardware Visuals
+
+### Hybrid Digital Twin & Web Console Demo
+
+Shows the `cr5_dashboard/index.html` control console dispatching a joint target, zooming into the Gazebo Sim `cr5_dual_system` viewport (`arm2` executing the planned MoveIt trajectory open-loop on the left table while `arm1` tracks live `/joint_states` closed-loop on the right table), and zooming back out to show the physical Dobot CR5 and simulated arms aligned at the final pose.
+
+<video src="docs/media/this_one_digital_twin_demo.mp4" controls muted playsinline width="420"></video>
+
+[Watch `this_one_digital_twin_demo.mp4`](docs/media/this_one_digital_twin_demo.mp4)
+
+### Dashboard, Gazebo & Physical CR5 Synchronization
+
+Shows the Gazebo Sim dual-arm workstation on the wall display, live `cr5_dashboard/index.html` telemetry (`CONNECTED`, `RUNNING (7)`, `Motion Active: YES`, and real-time joint angles), and the physical Dobot CR5 arm moving to the commanded target.
+
+<video src="docs/media/cr5_dashboard_gazebo_sync.mp4" controls muted playsinline width="420"></video>
+
+[Watch `cr5_dashboard_gazebo_sync.mp4`](docs/media/cr5_dashboard_gazebo_sync.mp4)
+
+### Physical Dobot CR5 Trajectory Execution
+
+Shows the physical Dobot CR5 arm mounted on the workstation table executing a multi-waypoint articulated motion sequence alongside the teach pendant.
+
+<video src="docs/media/cr5_physical_motion_sequence.mp4" controls muted playsinline width="640"></video>
+
+[Watch `cr5_physical_motion_sequence.mp4`](docs/media/cr5_physical_motion_sequence.mp4)
+
+### Physical Workstation Setup
+
+Physical Dobot CR5 6-DOF manipulator mounted on the workstation table with its teach pendant:
+
+![Dobot CR5 physical workstation and teach pendant](docs/media/cr5_hardware_workstation.jpeg)
+
+---
+
+## Package & Component Breakdown
+
+### 1. `dobot_urdf` (`src/dobot_urdf`, `ament_cmake`)
+- **Dual-Workstation Xacro (`urdf/cr5_dual.urdf.xacro`)**: Instantiates `world` → `table` (`0.60 × 1.50 × 0.60 m`, tabletop at `z = +0.60 m`) with `arm1_`, and (when `dual_arm:=true`) `arm2_table` offset at `x = +1.20 m` with `arm2_`. When `sim_gazebo:=true`, configures `gz_ros2_control/GazeboSimSystem` and `libgz_ros2_control-system.so` with `config/ros2_controllers.yaml`.
+- **CR5 Macro & Robot Models**: `urdf/cr5_macro.xacro` defines the 6-DOF CR5 chain (`${prefix}base_link`, `Link1`–`Link6`, `tcp`) using `meshes/cr5/*.STL`. Standalone `urdf/cr5_robot.urdf` and `urdf/me6_robot.urdf` plus STL mesh sets across Dobot CR/ME/Nova series are also included in `meshes/`.
+- **Simulation Launches (`launch/gazebo.launch.py`, `launch/dobot_rviz.launch.py`)**: Both compile `cr5_dual.urdf.xacro` (`sim_gazebo:=true dual_arm:=true`), export `GZ_SIM_RESOURCE_PATH` and `GAZEBO_MODEL_PATH`, launch Gazebo Sim (`empty.sdf`), start `ros_gz_bridge` for `/clock`, run `robot_state_publisher` (`use_sim_time:=True`), spawn `cr5_dual_system`, and spawn `joint_state_broadcaster`, `arm1_controller`, and `arm2_controller`.
+- **Joint State Relay (`dobot_rviz/joint_state_relay.py`)**: Utility script (`joint_state_relay <urdf_path> [--robot]`) relaying `/joint_states` (or `/joint_states_robot` in `--robot` bridge mode) to `/rsp_joint_states` (and `/joint_states`).
+
+### 2. `moveit_pkg` (`src/moveit_pkg`, `ament_cmake`)
+- **SRDF (`config/cr5_dual_system.srdf`)**: Defines planning groups `cr5_arm` (`arm1_base_link` → `arm1_tcp`), `arm2` (`arm2_base_link` → `arm2_tcp`), and `both_arms`, `home` group states, and disabled self/table collision pairs.
+- **Kinematics & Controllers**: Uses `cached_ik_kinematics_plugin/CachedKDLKinematicsPlugin` (`config/kinematics.yaml`), `MoveItSimpleControllerManager` (`config/moveit_controllers.yaml`) targeting `cr5_arm_controller` and `cr5_arm2_controller` (`FollowJointTrajectory`), joint velocity/acceleration scaling (`0.1` default in `config/joint_limits.yaml`), Pilz Cartesian limits (`config/pilz_cartesian_limits.yaml`), and `mock_components/GenericSystem` (`config/cr5_dual_system.ros2_control.xacro`).
+- **Launch Files**: `launch/demo.launch.py` brings up `robot_state_publisher`, `ros2_control_node`, controllers (`joint_state_broadcaster`, `cr5_arm_controller`, `cr5_arm2_controller`), `move_group`, `rviz2` (`config/moveit.rviz`), and static TF `world → table`. `launch/move_group.launch.py` runs `move_group` with `use_sim_time:=True`.
+
+### 3. `cr5_pkg` (`src/cr5_pkg`, `ament_python`)
+- **`cr5_api.py`**: Provides `CR5`, `CR5Spec`, `Pose`, `Joints`, `Wait`, `Output`, `_DobotTcpBackend` (Dobot V3/V4 TCP text protocols on dashboard port `29999` and motion port `30003`, default IP `192.168.5.1`), and `_SimBackend` (`CR5(simulate=True)` tracking joint angles and pose values directly in memory). Enforces `CR5Spec.JOINT_LIMITS_DEG` and `900.0 mm` spherical reach checks from `SHOULDER_HEIGHT_MM = 147.0`.
+- **`cr5_hardware_node` (`cr5_hardware_node.py`)**: Parameters `ip` (`"192.168.5.1"`), `simulate` (`False`), `publish_rate_hz` (`20.0`). Polls `CR5` telemetry, enforces joint bounds (`[-357.5..357.5]`, `[-80..80]`, `[-110..110]`, `[-85..85]`, `[-178.5..178.5]`, `[-357.5..357.5]` deg) with `1.0°` hysteresis latching `stop()` and publishing `/warnings` (`std_msgs/String`). Publishes `/joint_states` (`sensor_msgs/JointState`, radians), `/pose` (`std_msgs/Float64MultiArray`, mm/deg), and `/robot_mode` (`std_msgs/Int32`: `5` Idle, `7` Running, `9` Error). Subscribes to `/cmd_speed` (`Float32`), `/cmd_stop` (`Bool`), `/cmd_move_to` (`Float64MultiArray`), `/cmd_move_by` (`Float64MultiArray`), and `/cmd_move_joints` (`trajectory_msgs/JointTrajectoryPoint`, degrees).
+- **`cr5_trajectory_server` (`cr5_trajectory_server.py`)**: Serves `/cr5_arm_controller/follow_joint_trajectory` (`FollowJointTrajectory`). Pushes the incoming MoveIt trajectory to `/arm2_controller/joint_trajectory` for `arm2_joint1..6`, paces `time_from_start` waypoints in degrees to `/cmd_move_joints`, and mirrors live `/joint_states` for `arm1_joint1..6` onto `/arm1_controller/joint_trajectory` (`40 ms` lookahead).
+- **`cr5_interface_node` (`cr5_interface_node.py`)**: Parameters `mqtt_host` (`"localhost"`), `mqtt_port` (`1883`). Bridges Mosquitto (`cr5/cmd/#`, `cr5/telemetry/state` at `10 Hz`, `cr5/telemetry/status`) to ROS 2 (`/cmd_speed` scaled by `0.70` of requested percentage, `/cmd_stop`, `/joint_states`, `/pose`, `/robot_mode`, `/warnings`) and MoveIt 2 (`move_action`, `execute_trajectory`, `compute_cartesian_path`).
+- **`test_direct_action.py`**: Sends a 40-point, 4.0-second interpolated `FollowJointTrajectory` (`[30°, -30°, 60°, 0°, 45°, 0°]`) directly to `/cr5_arm_controller/follow_joint_trajectory`.
+
+### 4. `cr5_dashboard` & Verification Scripts
+- **`cr5_dashboard/index.html`**: Browser console using Paho MQTT (`mqttws31.min.js` loaded from `cdnjs.cloudflare.com`) over WebSockets (`ws://<host>:9001`). Displays broker status, robot mode/motion/goal badges, 6-DOF joint table, Cartesian pose, speed slider, joint target inputs, Load Greeting Pose (`[0, -30, 80, 0, 45, 0]`), Cartesian absolute/relative/linear target controls, and an event log.
+- **`scripts/test_mqtt_cr5.py`**: Connects to Mosquitto (`localhost:1883`), sets speed to `60%`, commands ready pose `[0, -30, 80, 0, 45, 0]`, waves J4/J5 left and right, and commands home.
+- **`scripts/test_fixed_motion.py`**: Instantiates `CR5InterfaceNode` (`use_sim_time:=true`) and executes joint goal `[-120, -40, 0, 0, 0, 0]`, linear Cartesian target `(-350.0, -200.0, 0.0)`, homing, E-stop interruption after `1.5 s`, and joint goal `[0, -30, 0, 30, 100, 0]`.
+
+---
+
+## Directory Structure
 
 ```text
 module3_industrial_arm_dashboard/
 ├── .gitignore
 ├── README.md
 ├── cr5_dashboard/
-│   └── index.html                     # Browser MQTT control & telemetry console
+│   └── index.html
+├── docs/
+│   └── media/
+│       ├── cr5_dashboard_gazebo_sync.mp4
+│       ├── cr5_hardware_workstation.jpeg
+│       ├── cr5_physical_motion_sequence.mp4
+│       └── this_one_digital_twin_demo.mp4
 ├── scripts/
-│   ├── test_mqtt_cr5.py               # Standalone MQTT command & telemetry verification
-│   └── test_fixed_motion.py           # Direct CR5InterfaceNode motion/E-stop test script
+│   ├── test_fixed_motion.py
+│   └── test_mqtt_cr5.py
 └── src/
     ├── cr5_pkg/
     │   ├── package.xml
@@ -65,11 +119,11 @@ module3_industrial_arm_dashboard/
     │   ├── test/
     │   └── cr5_pkg/
     │       ├── __init__.py
-    │       ├── cr5_api.py             # Dobot CR5 TCP v3/v4 API + _SimBackend
-    │       ├── cr5_hardware_node.py   # 20 Hz safety-enforced hardware/sim ROS 2 node
-    │       ├── cr5_interface_node.py  # ROS 2 <-> MQTT bridge & MoveIt 2 client
-    │       ├── cr5_trajectory_server.py # Hybrid Digital Twin trajectory server
-    │       └── test_direct_action.py  # Direct FollowJointTrajectory tester
+    │       ├── cr5_api.py
+    │       ├── cr5_hardware_node.py
+    │       ├── cr5_interface_node.py
+    │       ├── cr5_trajectory_server.py
+    │       └── test_direct_action.py
     ├── dobot_urdf/
     │   ├── CMakeLists.txt
     │   ├── package.xml
@@ -78,7 +132,7 @@ module3_industrial_arm_dashboard/
     │   ├── launch/
     │   │   ├── dobot_rviz.launch.py
     │   │   └── gazebo.launch.py
-    │   ├── meshes/                    # STL meshes (cr5, cr3, cr7, cr10, me6, nova, etc.)
+    │   ├── meshes/
     │   ├── rviz/urdf.rviz
     │   └── urdf/
     │       ├── cr5_dual.urdf.xacro
@@ -86,25 +140,23 @@ module3_industrial_arm_dashboard/
     │       ├── cr5_robot.urdf
     │       └── me6_robot.urdf
     └── moveit_pkg/
+        ├── .setup_assistant
         ├── CMakeLists.txt
         ├── package.xml
-        ├── .setup_assistant
-        ├── config/                    # SRDF, kinematics, joint_limits, controllers, moveit.rviz
-        └── launch/                    # demo.launch.py, move_group.launch.py, etc.
+        ├── config/
+        └── launch/
 ```
 
 ---
 
-## Prerequisites & Verified Dependencies
+## Dependencies
 
-Verified in the development environment:
+Declared across `package.xml` files, launch configurations, and scripts:
 
-- **ROS 2**: Jazzy (`rclpy`, `sensor_msgs`, `std_msgs`, `geometry_msgs`, `trajectory_msgs`, `control_msgs`, `moveit_msgs`, `shape_msgs`, `builtin_interfaces`, `tf2_ros`)
-- **Simulation**: Gazebo Sim `8.15.0`, `ros_gz` (`1.0.25`), `ros_gz_sim`, `ros_gz_bridge`, `gz_ros2_control` (`1.2.20`)
-- **MoveIt 2 & Control**: `moveit` (`2.12.4`), `moveit_configs_utils`, `moveit_ros_move_group`, `moveit_kinematics`, `moveit_planners_ompl`, `pilz_industrial_motion_planner`, `ros2_control` (`4.50.0`), `ros2_controllers` (`4.43.1`), `joint_trajectory_controller`, `joint_state_broadcaster`
-- **Visualization & URDF**: `rviz2` (`14.1.24`), `urdf` (`2.10.1`), `xacro` (`2.1.1`), `check_urdf`, `robot_state_publisher`, `joint_state_publisher`, `joint_state_publisher_gui`
-- **MQTT Stack**: `mosquitto` (`2.0.18`), `mosquitto-clients`, `python3-paho-mqtt` (`1.6.1`)
-- **Web Dashboard**: Modern browser with access to `cdnjs.cloudflare.com` (for `mqttws31.min.js`) and Mosquitto WebSocket listener on port `9001`
+- **ROS 2 & Control**: `rclpy`, `sensor_msgs`, `std_msgs`, `geometry_msgs`, `trajectory_msgs`, `control_msgs`, `moveit_msgs`, `shape_msgs`, `builtin_interfaces`, `tf2_ros`, `robot_state_publisher`, `joint_state_publisher`, `joint_state_publisher_gui`, `xacro`, `rviz2`, `ros2launch`, `ros2_control`, `ros2_controllers`, `controller_manager`, `joint_trajectory_controller`, `joint_state_broadcaster`
+- **Simulation**: `ros_gz_sim`, `ros_gz_bridge`, `gz_ros2_control`
+- **MoveIt 2**: `moveit_configs_utils`, `moveit_ros_move_group`, `moveit_kinematics`, `moveit_planners`, `moveit_simple_controller_manager`, `moveit_ros_visualization`, `moveit_ros_warehouse`, `moveit_setup_assistant`, `warehouse_ros_mongo`
+- **MQTT & Web UI**: `mosquitto` (TCP `:1883` + WebSocket `:9001`), `paho-mqtt` (`paho.mqtt.client`), and browser network access for `cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js`
 
 ---
 
@@ -112,18 +164,16 @@ Verified in the development environment:
 
 ### 1. Build the Workspace
 
-> **Note:** Build using system Python (`/usr/bin/python3`) if a separate Python virtualenv (e.g., NumPy 2.x) is active in `PATH`.
-
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd module3_industrial_arm_dashboard
-colcon build --symlink-install --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
+colcon build --symlink-install
 source install/setup.bash
 ```
 
-### 2. Configure Mosquitto (TCP + WebSockets)
+*(If a separate Python virtual environment is active in `PATH`, deactivate it or pass `--cmake-args -DPython3_EXECUTABLE=/usr/bin/python3`.)*
 
-Ensure Mosquitto listens on both standard MQTT (`1883`) for `cr5_interface_node` and WebSockets (`9001`) for `cr5_dashboard/index.html` (for example, in a Mosquitto config):
+### 2. Configure Mosquitto (TCP + WebSockets)
 
 ```text
 listener 1883
@@ -134,9 +184,7 @@ protocol websockets
 allow_anonymous true
 ```
 
-### 3. Launch Options
-
-#### Option A: Standalone MoveIt 2 + RViz Mock Demo (`mock_components/GenericSystem`)
+### 3. Run Standalone MoveIt 2 + RViz Mock Demo
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -144,15 +192,15 @@ source install/setup.bash
 ros2 launch moveit_pkg demo.launch.py
 ```
 
-#### Option B: Full Hybrid Digital Twin + MQTT Dashboard Pipeline
+### 4. Run Full Hybrid Digital Twin & MQTT Dashboard Pipeline
 
-Run each component in its own sourced terminal (`source /opt/ros/jazzy/setup.bash && source install/setup.bash`):
+In separate terminals (`source /opt/ros/jazzy/setup.bash && source install/setup.bash`):
 
 1. **Gazebo Sim (Dual CR5 World + Controllers)**:
    ```bash
    ros2 launch dobot_urdf gazebo.launch.py
    ```
-2. **MoveIt 2 `move_group` (Sim Time)**:
+2. **MoveIt 2 `move_group` (`use_sim_time:=True`)**:
    ```bash
    ros2 launch moveit_pkg move_group.launch.py
    ```
@@ -160,12 +208,12 @@ Run each component in its own sourced terminal (`source /opt/ros/jazzy/setup.bas
    ```bash
    ros2 run cr5_pkg cr5_trajectory_server
    ```
-4. **CR5 Hardware / Sim Interface Node**:
-   - Simulated backend (no physical robot):
+4. **CR5 Hardware / Simulation Node**:
+   - Simulated backend:
      ```bash
      ros2 run cr5_pkg cr5_hardware_node --ros-args -p simulate:=true
      ```
-   - Physical Dobot CR5 hardware (`192.168.5.1`):
+   - Physical Dobot CR5 (`192.168.5.1`):
      ```bash
      ros2 run cr5_pkg cr5_hardware_node --ros-args -p ip:=192.168.5.1 -p simulate:=false
      ```
@@ -173,41 +221,36 @@ Run each component in its own sourced terminal (`source /opt/ros/jazzy/setup.bas
    ```bash
    ros2 run cr5_pkg cr5_interface_node
    ```
-6. **Open the Dashboard**:
-   Serve or open `cr5_dashboard/index.html` in a browser (e.g., `python3 -m http.server 8000` inside `cr5_dashboard/` and visit `http://localhost:8000`).
+6. **Web Control Console**:
+   Serve `cr5_dashboard/` over HTTP (for example `python3 -m http.server 8000` inside `cr5_dashboard/`) and open `http://localhost:8000`.
 
-### 4. Verification Scripts
+### 5. Verification Scripts
 
-- **MQTT End-to-End Verification** (with pipeline + Mosquitto running):
+- **MQTT Verification** (with Mosquitto and ROS 2 pipeline active):
   ```bash
   python3 scripts/test_mqtt_cr5.py
   ```
-- **Direct MoveIt Interface Test** (with `move_group` + trajectory server running):
+- **Direct `CR5InterfaceNode` Verification** (with sourced workspace, `move_group`, and `cr5_trajectory_server` running):
   ```bash
+  source install/setup.bash
   python3 scripts/test_fixed_motion.py
+  ```
+- **Direct `FollowJointTrajectory` Action Test**:
+  ```bash
+  source install/setup.bash
+  python3 src/cr5_pkg/cr5_pkg/test_direct_action.py
   ```
 
 ---
 
 ## MQTT Topic Reference
 
-| Direction | Topic | Payload Example |
+| Direction | Topic | Payload |
 | :--- | :--- | :--- |
-| Dashboard → ROS | `cr5/cmd/joint_goal` | `{"joints": [0.0, -30.0, 80.0, 0.0, 45.0, 0.0]}` |
-| Dashboard → ROS | `cr5/cmd/cartesian` | `{"x": 250, "y": 0, "z": 300, "linear": false, "move_by": false}` |
+| Dashboard → ROS | `cr5/cmd/joint_goal` | `{"joints": [0.0, -30.0, 80.0, 0.0, 45.0, 0.0]}` (degrees) |
+| Dashboard → ROS | `cr5/cmd/cartesian` | `{"x": 250, "y": 0, "z": 300, "linear": false, "move_by": false}` (mm) |
 | Dashboard → ROS | `cr5/cmd/home` | `{}` |
 | Dashboard → ROS | `cr5/cmd/stop` | `{}` |
-| Dashboard → ROS | `cr5/cmd/speed` | `{"speed": 50.0}` *(scaled by `0.70` in `cr5_interface_node`)* |
-| ROS → Dashboard | `cr5/telemetry/state` | 10 Hz JSON (`joints_deg`, `joints_rad`, `velocities`, `pose_mm_deg`, `robot_mode`, `is_moving`, `has_active_goal`) |
-| ROS → Dashboard | `cr5/telemetry/status` | JSON status & safety alert events (`timestamp`, `message`) |
-
----
-
-## Known Limitations & Notes
-
-- **Mosquitto WebSockets Required for Web UI:** Default Ubuntu Mosquitto installs only enable port `1883`; WebSocket listener `9001` must be explicitly configured for `cr5_dashboard/index.html` to connect.
-- **Dashboard CDN Dependency:** `cr5_dashboard/index.html` loads `mqttws31.min.js` from `cdnjs.cloudflare.com`, requiring internet access (or replacing the `<script>` tag with a local copy for air-gapped operation).
-- **`_SimBackend` Kinematics:** In `cr5_api.py`, `CR5(simulate=True)` tracks joint angles and Cartesian poses independently without running forward/inverse kinematics.
-- **Launch File Naming in `dobot_urdf`:** `dobot_urdf/launch/dobot_rviz.launch.py` launches Gazebo Sim (`gz_sim`) rather than standalone RViz; use `moveit_pkg/launch/demo.launch.py` or `moveit_pkg/launch/moveit_rviz.launch.py` for RViz visualization.
-- **`test_fixed_motion.py` Test 2 Log:** Line 42 logs `X=350mm, Y=0mm, Z=450mm` while dispatching `(-350.0, -200.0, 0.0)` with `linear=True`.
-- **Default Hardware IP & Safety Scaling:** `cr5_hardware_node` defaults to `192.168.5.1` (`simulate:=false`) and enforces tighter joint bounds (`J2: ±80°`, `J3: ±110°`, `J4: ±85°`) than `CR5Spec`, while `cr5_interface_node` caps slider speed to `70%` of the requested value.
+| Dashboard → ROS | `cr5/cmd/speed` | `{"speed": 50.0}` (scaled to `round(clamp(speed, 1, 100) * 0.70)`) |
+| ROS → Dashboard | `cr5/telemetry/state` | `10 Hz` JSON (`timestamp`, `joints_deg`, `joints_rad`, `velocities`, `pose_mm_deg`, `robot_mode`, `is_moving`, `has_active_goal`) |
+| ROS → Dashboard | `cr5/telemetry/status` | JSON event log (`timestamp`, `message`) |
