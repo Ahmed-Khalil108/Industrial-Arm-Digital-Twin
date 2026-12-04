@@ -32,37 +32,49 @@ A ROS 2 Jazzy workspace for the **Dobot CR5** 6-DOF manipulator comprising URDF/
 
 ---
 
-## Live Demos & Hardware Visuals
+## Live Demos & Screenshots
 
 ### Hybrid Digital Twin & Web Console Demo
 
-Shows the `cr5_dashboard/index.html` control console dispatching a joint target, zooming into the Gazebo Sim `cr5_dual_system` viewport (`arm2` executing the planned MoveIt trajectory open-loop on the left table while `arm1` tracks live `/joint_states` closed-loop on the right table), and zooming back out to show the physical Dobot CR5 and simulated arms aligned at the final pose.
+Shows `cr5_dashboard/index.html` dispatching a joint target, zooming into the Gazebo Sim `cr5_dual_system` viewport (`arm2` executing the planned MoveIt trajectory open-loop on the left table while `arm1` tracks live `/joint_states` closed-loop on the right table), and zooming back out to show the physical Dobot CR5 and simulated arms aligned at the final pose.
 
-<video src="docs/media/this_one_digital_twin_demo.mp4" controls muted playsinline width="420"></video>
+<img src="docs/media/this_one_digital_twin_demo.gif" alt="Hybrid Digital Twin and Web Console Demo" width="320">
 
-[Watch `this_one_digital_twin_demo.mp4`](docs/media/this_one_digital_twin_demo.mp4)
+[Watch full-resolution silent video (`this_one_digital_twin_demo.mp4`)](docs/media/this_one_digital_twin_demo.mp4)
 
 ### Dashboard, Gazebo & Physical CR5 Synchronization
 
 Shows the Gazebo Sim dual-arm workstation on the wall display, live `cr5_dashboard/index.html` telemetry (`CONNECTED`, `RUNNING (7)`, `Motion Active: YES`, and real-time joint angles), and the physical Dobot CR5 arm moving to the commanded target.
 
-<video src="docs/media/cr5_dashboard_gazebo_sync.mp4" controls muted playsinline width="420"></video>
+<img src="docs/media/cr5_dashboard_gazebo_sync.gif" alt="Dashboard, Gazebo, and Physical CR5 Synchronization" width="320">
 
-[Watch `cr5_dashboard_gazebo_sync.mp4`](docs/media/cr5_dashboard_gazebo_sync.mp4)
+[Watch full-resolution silent video (`cr5_dashboard_gazebo_sync.mp4`)](docs/media/cr5_dashboard_gazebo_sync.mp4)
 
 ### Physical Dobot CR5 Trajectory Execution
 
 Shows the physical Dobot CR5 arm mounted on the workstation table executing a multi-waypoint articulated motion sequence alongside the teach pendant.
 
-<video src="docs/media/cr5_physical_motion_sequence.mp4" controls muted playsinline width="640"></video>
+<img src="docs/media/cr5_physical_motion_sequence.gif" alt="Physical Dobot CR5 Trajectory Execution" width="520">
 
-[Watch `cr5_physical_motion_sequence.mp4`](docs/media/cr5_physical_motion_sequence.mp4)
+[Watch full-resolution silent video (`cr5_physical_motion_sequence.mp4`)](docs/media/cr5_physical_motion_sequence.mp4)
 
 ### Physical Workstation Setup
 
 Physical Dobot CR5 6-DOF manipulator mounted on the workstation table with its teach pendant:
 
-![Dobot CR5 physical workstation and teach pendant](docs/media/cr5_hardware_workstation.jpeg)
+<img src="docs/media/cr5_hardware_workstation.jpeg" alt="Dobot CR5 physical workstation and teach pendant" width="420">
+
+### ROS 2 TF Frames Graph (`view_frames`)
+
+Transform tree recorded across the dual-arm system (`world` → `table` → `arm1_base_link`..`arm1_tcp` and `world` → `arm2_table` → `arm2_base_link`..`arm2_tcp`):
+
+<img src="docs/media/cr5_tf_frames_graph.png" alt="ROS 2 TF Frames Graph for Dual-Arm CR5 System" width="460">
+
+### Single-Arm CR5 Simulation Preview
+
+Early URDF visualization of the Dobot CR5 arm mounted on the workstation table:
+
+<img src="docs/media/cr5_urdf_preview.png" alt="Dobot CR5 URDF Simulation View" width="320">
 
 ---
 
@@ -103,9 +115,14 @@ module3_industrial_arm_dashboard/
 │   └── index.html
 ├── docs/
 │   └── media/
+│       ├── cr5_dashboard_gazebo_sync.gif
 │       ├── cr5_dashboard_gazebo_sync.mp4
 │       ├── cr5_hardware_workstation.jpeg
+│       ├── cr5_physical_motion_sequence.gif
 │       ├── cr5_physical_motion_sequence.mp4
+│       ├── cr5_tf_frames_graph.png
+│       ├── cr5_urdf_preview.png
+│       ├── this_one_digital_twin_demo.gif
 │       └── this_one_digital_twin_demo.mp4
 ├── scripts/
 │   ├── test_fixed_motion.py
